@@ -1331,6 +1331,30 @@ with st.sidebar:
         "V14.3: Renpho record management is shown prominently near the top of the Renpho tab."
     )
 
+SECTION_OPTIONS = [
+    "Overview & Goals",
+    "Workout Review",
+    "Strength Progress",
+    "Fat Loss & Muscle Preservation",
+    "Endurance",
+    "Body Composition & Nutrition",
+    "Recovery & Data Quality",
+    "Sleep & Respiratory Health",
+    "Renpho",
+]
+selected_section = st.radio(
+    "Dashboard section",
+    SECTION_OPTIONS,
+    horizontal=True,
+    label_visibility="collapsed",
+    key="dashboard_section",
+)
+
+if selected_section == "Sleep & Respiratory Health":
+    from sleep_respiratory_view import render_sleep_respiratory
+    render_sleep_respiratory()
+    st.stop()
+
 source_status = []
 df, loaded_from = load_data(
     page_size=int(page_size),
@@ -1358,30 +1382,6 @@ body_proxy = load_body_composition_proxy(GOALS_PATH)
 alias_rules = load_alias_rules(GOAL_ALIASES_PATH)
 
 st.caption(f"Hevy loaded from **{loaded_from}** · Today is treated as a partial day.")
-
-SECTION_OPTIONS = [
-    "Overview & Goals",
-    "Workout Review",
-    "Strength Progress",
-    "Fat Loss & Muscle Preservation",
-    "Endurance",
-    "Body Composition & Nutrition",
-    "Recovery & Data Quality",
-    "Sleep & Respiratory Health",
-    "Renpho",
-]
-selected_section = st.radio(
-    "Dashboard section",
-    SECTION_OPTIONS,
-    horizontal=True,
-    label_visibility="collapsed",
-    key="dashboard_section",
-)
-
-if selected_section == "Sleep & Respiratory Health":
-    from sleep_respiratory_view import render_sleep_respiratory
-    render_sleep_respiratory()
-    st.stop()
 
 # Empty defaults make section-specific code explicit and keep inactive
 # sections from triggering network calls.
