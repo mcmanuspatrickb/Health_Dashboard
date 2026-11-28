@@ -90,7 +90,7 @@ def load_history(client, start, end):
             errors[kind] = "Unavailable (API request or parsing failed)."
     frame = pd.DataFrame(days.values())
     if {"Skin temperature (C)", "Skin baseline (C)"}.issubset(frame.columns):
-        frame["Skin deviation (C)"] = frame["Skin temperature (C)"] - frame["Skin baseline (C)"]
+        frame["Skin deviation (C)"] = pd.to_numeric(frame["Skin temperature (C)"], errors="coerce") - pd.to_numeric(frame["Skin baseline (C)"], errors="coerce")
     return frame, sessions, errors
 
 
