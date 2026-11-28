@@ -1367,6 +1367,7 @@ SECTION_OPTIONS = [
     "Endurance",
     "Body Composition & Nutrition",
     "Recovery & Data Quality",
+    "Sleep & Respiratory Health",
     "Renpho",
 ]
 selected_section = st.radio(
@@ -1376,6 +1377,11 @@ selected_section = st.radio(
     label_visibility="collapsed",
     key="dashboard_section",
 )
+
+if selected_section == "Sleep & Respiratory Health":
+    from sleep_respiratory_view import render_sleep_respiratory
+    render_sleep_respiratory()
+    st.stop()
 
 # Empty defaults make section-specific code explicit and keep inactive
 # sections from triggering network calls.
