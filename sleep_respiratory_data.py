@@ -94,10 +94,10 @@ def load_history(client, start, end):
     return frame, sessions, errors
 
 
-def samples(client, kind, payload, value_key, start, end, lower, upper):
+def samples(client, kind, payload, value_key, start, end, lower, upper, page_size=1000):
     field = kind.replace("-", "_") + ".sample_time.physical_time"
     rows = []
-    for point in points(client, kind, field, start.isoformat(), end.isoformat()):
+    for point in points(client, kind, field, start.isoformat(), end.isoformat(), page_size):
         value = point.get(payload, {})
         t = utc(value.get("sampleTime", {}).get("physicalTime"))
         n = number(value.get(value_key))
