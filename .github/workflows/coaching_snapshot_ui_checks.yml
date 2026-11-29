@@ -9,6 +9,9 @@ on:
       - sleep_respiratory_data.py
       - sleep_respiratory_view.py
       - test_sleep_respiratory.py
+      - sleep_oxygen_history.py
+      - sleep_oxygen_history_view.py
+      - test_sleep_oxygen_history.py
       - .github/workflows/coaching_snapshot_ui_checks.yml
   workflow_dispatch:
 
@@ -27,6 +30,6 @@ jobs:
       - name: Minimal offline dependencies
         run: python -m pip install "psycopg[binary]>=3.2,<4" pandas requests
       - name: Fake-snapshot freshness tests
-        run: python -m unittest test_coaching_snapshot_freshness.py test_sleep_respiratory.py -v
+        run: python -m unittest test_coaching_snapshot_freshness.py test_sleep_respiratory.py test_sleep_oxygen_history.py -v
       - name: Syntax compile dashboard and canonical loader
-        run: python -m py_compile streamlit_app.py coaching_snapshot.py sleep_respiratory_data.py sleep_respiratory_view.py test_sleep_respiratory.py
+        run: python -m py_compile streamlit_app.py coaching_snapshot.py sleep_respiratory_data.py sleep_respiratory_view.py test_sleep_respiratory.py sleep_oxygen_history.py sleep_oxygen_history_view.py test_sleep_oxygen_history.py
