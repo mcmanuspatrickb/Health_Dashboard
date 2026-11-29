@@ -8,6 +8,7 @@ import streamlit as st
 
 from google_health_client import GoogleHealthClient
 from sleep_respiratory_data import load_history, load_night, oxygen_minutes, THRESHOLDS
+from sleep_oxygen_history_view import render_oxygen_history
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -66,6 +67,8 @@ def render_sleep_respiratory():
         st.dataframe(frame, use_container_width=True, hide_index=True)
     else:
         st.info("No daily measurements returned for this date range.")
+    st.caption("Google’s daily oxygen confidence limits are statistical bounds, not the lowest or highest readings. Google does not document the precise confidence level. Use observed minute-level readings to assess threshold crossings.")
+    render_oxygen_history()
     st.subheader("Selected night: observed samples")
     if not sessions:
         st.info("No main sleep session with a valid timestamp interval. Minute-level analysis requires a recorded sleep session.")
