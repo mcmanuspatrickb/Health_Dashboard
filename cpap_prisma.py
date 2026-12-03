@@ -158,18 +158,39 @@ def render_cpap():
 
     st.subheader("CPAP therapy — SD card import")
     st.caption("Löwenstein prisma SMART daily summaries. Wake-date label = end of the device noon-to-noon therapy day, not measured sleep end. Rates use therapy time, not measured sleep time.")
-    st.warning("Only upload medical data if you are using your own access-controlled dashboard. This importer does not save records to the repository, database or shared cache; uploads remain in your Streamlit session. Keep your original ZIP backups.")
+    st.warning("Only upload medical data if you are using your own access-controlled dashboard. Uploads remain in your session unless you explicitly save daily summaries to configured owner-gated private storage. No records are written to the repository or shared cache. Keep your original ZIP backups.")
     files = st.file_uploader("Upload one or more dated CPAP ZIP backups or statistic.psstat files",
                              accept_multiple_files=True, key="prisma_cpap_upload")
-    if not files:
-        return
+    from cpap_private_storage import owner_config, load_saved, save_snapshots, pseudonymize
+    cfg = owner_config()
+    if not cfg:
+        st.caption("Permanent storage is disabled until private database and verified owner authentication are configured.")
+    load = st.checkbox("Include previously saved CPAP days", key="cpap_load_private") if cfg else False
     if len(files) > 60:
         st.warning("Select at most 60 archives per review.")
         return
     try:
-        frame = combine_snapshots([read_prisma(f.getvalue()) for f in files])
+        uploaded = [read_prisma(f.getvalue()) for f in files]
+        if uploaded:
+            combine_snapshots(uploaded)
     except (ValueError, KeyError, TypeError, OverflowError, OSError, zipfile.BadZipFile):
         st.error("Could not validate the uploaded snapshots. Use unmodified prisma SMART statistics or ZIP backups from one device.")
+        return
+    if cfg and uploaded and st.button("Save validated daily records to private database", key="cpap_save_private"):
+        try:
+            changed = save_snapshots(uploaded)
+            st.success(f"Saved or updated {changed} therapy-day records. Identical and older records were skipped.")
+        except Exception:
+            st.error("Private save failed. No successful import was confirmed. Check private database configuration.")
+    try:
+        snapshots = uploaded
+        if load:
+            snapshots = pseudonymize(uploaded, cfg[1]) + load_saved()
+        if not snapshots:
+            return
+        frame = combine_snapshots(snapshots)
+    except Exception:
+        st.error("Could not combine the selected records. Check storage configuration and use only one device.")
         return
     st.caption("Overlapping therapy days are deduplicated; the latest snapshot wins. Missing dates are unknown, not zero usage. These estimates are not a diagnostic sleep study or a reason to change prescribed pressure.")
     first, last = frame["date"].min(), frame["date"].max()
