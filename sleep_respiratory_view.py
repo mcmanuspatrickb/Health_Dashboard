@@ -40,7 +40,9 @@ def chart(frame, fields, title, unit):
 def render_sleep_respiratory():
     st.header("Sleep & Respiratory Health")
     from cpap_prisma import render_cpap
-    render_cpap()
+    cpap = render_cpap()
+    from external_oximetry import render_oximeter, render_matched
+    external = render_oximeter(cpap)
     st.divider()
     st.caption("Google Health wearable data • historical review, not continuous monitoring or a medical alarm.")
     st.info("Fitbit estimates cannot diagnose apnea or confirm that oxygen stayed safe. Missing samples are unknown; consult your sleep clinician about repeated low readings. Do not change CPAP therapy based on this dashboard.")
@@ -93,6 +95,8 @@ def render_sleep_respiratory():
     oxygen = data.get("oxygen-saturation")
     if oxygen is not None:
         values, stats = oxygen_minutes(oxygen, a, z)
+        if external is not None:
+            render_matched(external, values, a, z)
         c = st.columns(4)
         c[0].metric("Observed average", fmt(stats["mean"], suffix="%"))
         c[1].metric("Observed minimum", fmt(stats["min"], suffix="%"))
