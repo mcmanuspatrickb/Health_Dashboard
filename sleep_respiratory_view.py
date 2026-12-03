@@ -73,6 +73,8 @@ def render_sleep_respiratory():
     else:
         st.info("No daily measurements returned for this date range.")
     st.caption("Google’s daily oxygen confidence limits are statistical bounds, not the lowest or highest readings. Google does not document the precise confidence level. Use observed minute-level readings to assess threshold crossings.")
+    from cpap_cross_source import render_comparison
+    render_comparison(cpap, frame)
     render_oxygen_history()
     st.subheader("Selected night: observed samples")
     if not sessions:
