@@ -41,6 +41,8 @@ def render_sleep_respiratory():
     st.header("Sleep & Respiratory Health")
     from cpap_prisma import render_cpap
     cpap = render_cpap()
+    from cpap_mask_review import render_mask_review
+    render_mask_review(cpap)
     from external_oximetry import render_oximeter, render_matched
     external = render_oximeter(cpap)
     st.divider()
@@ -100,6 +102,8 @@ def render_sleep_respiratory():
     oxygen = data.get("oxygen-saturation")
     if oxygen is not None:
         values, stats = oxygen_minutes(oxygen, a, z)
+        from cpap_detail_alignment import render_aligned
+        render_aligned(values, a, z)
         if external is not None:
             render_matched(external, values, a, z)
         c = st.columns(4)
