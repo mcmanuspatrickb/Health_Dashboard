@@ -39,6 +39,16 @@ def chart(frame, fields, title, unit):
 
 def render_sleep_respiratory():
     st.header("Sleep & Respiratory Health")
+    from cpap_prisma import render_cpap
+    cpap = render_cpap()
+    from cpap_mask_review import render_mask_review
+    render_mask_review(cpap)
+    from external_oximetry import render_oximeter, render_matched
+    external = render_oximeter(cpap)
+    st.divider()
+    from fitbit_intraday_view import render_intraday_history
+    render_intraday_history()
+    st.divider()
     st.caption("Google Health wearable data • historical review, not continuous monitoring or a medical alarm.")
     st.info("Fitbit estimates cannot diagnose apnea or confirm that oxygen stayed safe. Missing samples are unknown; consult your sleep clinician about repeated low readings. Do not change CPAP therapy based on this dashboard.")
     days = st.selectbox("History (wake dates)", [7, 14, 30, 60, 90], index=2,
@@ -68,6 +78,8 @@ def render_sleep_respiratory():
     else:
         st.info("No daily measurements returned for this date range.")
     st.caption("Google’s daily oxygen confidence limits are statistical bounds, not the lowest or highest readings. Google does not document the precise confidence level. Use observed minute-level readings to assess threshold crossings.")
+    from cpap_cross_source import render_comparison
+    render_comparison(cpap, frame)
     render_oxygen_history()
     st.subheader("Selected night: observed samples")
     if not sessions:
@@ -90,6 +102,10 @@ def render_sleep_respiratory():
     oxygen = data.get("oxygen-saturation")
     if oxygen is not None:
         values, stats = oxygen_minutes(oxygen, a, z)
+        from cpap_detail_alignment import render_aligned
+        render_aligned(values, a, z)
+        if external is not None:
+            render_matched(external, values, a, z)
         c = st.columns(4)
         c[0].metric("Observed average", fmt(stats["mean"], suffix="%"))
         c[1].metric("Observed minimum", fmt(stats["min"], suffix="%"))
