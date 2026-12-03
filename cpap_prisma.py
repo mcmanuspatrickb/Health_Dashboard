@@ -24,6 +24,42 @@ def integer(value):
     return value
 
 
+LEAK_BINS = (0, 2.5, 5, 7.5, 10, 12.5, 15, 17.5, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100)
+PRESSURE_BINS = tuple(4 + i * 0.5 for i in range(33))
+
+
+def histogram_percentile(hist, bins, fraction):
+    if not isinstance(hist, list) or len(hist) != len(bins):
+        return None
+    try:
+        counts = [integer(v) for v in hist]
+    except ValueError:
+        return None
+    total = sum(counts)
+    if not total:
+        return None
+    cumulative = 0
+    for value, count in zip(bins, counts):
+        cumulative += count
+        if cumulative >= total * fraction:
+            return value
+
+
+def histogram_metrics(day):
+    leak, pressure = day.get("10"), day.get("21")
+    # Binned estimates, independently documented by prisma-smart-utils.
+    lp50 = histogram_percentile(leak, LEAK_BINS, .5)
+    high = 100 * sum(leak[14:]) / sum(leak) if lp50 is not None else None
+    return {
+        "Leak P50 (L/min)": lp50,
+        "Leak P95 (L/min)": histogram_percentile(leak, LEAK_BINS, .95),
+        "High leak histogram (%)": high,
+        "Pressure demand P50 (cmH2O)": histogram_percentile(pressure, PRESSURE_BINS, .5),
+        "Pressure demand P90 (cmH2O)": histogram_percentile(pressure, PRESSURE_BINS, .9),
+        "Pressure demand P95 (cmH2O)": histogram_percentile(pressure, PRESSURE_BINS, .95),
+    }
+
+
 def read_prisma(data):
     """Return one snapshot. Never extract archives or execute bundled files."""
     if len(data) > MAX_ARCHIVE:
@@ -64,6 +100,8 @@ def read_prisma(data):
             "obstructive_hypopneas": oa_total - oa,
             "central_hypopneas": ca_total - ca,
             "rera": rera,
+            "unclassified_apneas": integer(d.get("41", 0)),
+            **histogram_metrics(d),
         }
     if not rows:
         raise ValueError("No therapy records")
@@ -86,7 +124,7 @@ def combine_snapshots(snapshots):
     frame = pd.DataFrame([combined[d][1] for d in sorted(combined)])
     frame["date"] = pd.to_datetime(frame["date"])
     frame["therapy_hours"] = frame["therapy_minutes"] / 60
-    frame["apnea_events"] = frame["obstructive_apneas"] + frame["central_apneas"]
+    frame["apnea_events"] = frame["obstructive_apneas"] + frame["central_apneas"] + frame["unclassified_apneas"]
     frame["hypopnea_events"] = frame["obstructive_hypopneas"] + frame["central_hypopneas"]
     frame["ahi_events"] = frame["apnea_events"] + frame["hypopnea_events"]
     hours = frame["therapy_hours"].where(frame["therapy_hours"] > 0)
@@ -153,6 +191,9 @@ def render_cpap():
         (["therapy_hours"], "CPAP use", "hours"),
         (["AHI (derived)", "Rolling AHI (derived)", "OAI", "CAI", "HI"], "Respiratory event indices", "events / therapy hour"),
         (["RERA index"], "Respiratory effort-related arousals", "events / therapy hour"),
+        (["Pressure demand P50 (cmH2O)", "Pressure demand P90 (cmH2O)", "Pressure demand P95 (cmH2O)"], "Binned pressure demand estimates", "cmH2O"),
+        (["Leak P50 (L/min)", "Leak P95 (L/min)"], "Binned leak estimates", "L/min"),
+        (["High leak histogram (%)"], "Share of leak histogram in high bins", "%"),
     ]:
         fig = go.Figure()
         for field in fields:
@@ -162,4 +203,5 @@ def render_cpap():
     st.dataframe(frame.sort_values("date", ascending=False).round(2), hide_index=True)
     st.download_button("Download CPAP daily summary (CSV)", frame.to_csv(index=False).encode(),
                        file_name="cpap_daily_summary.csv", mime="text/csv", key="prisma_cpap_export")
-    st.caption("Pressure, leak histograms, detailed waveforms and synchronized Fitbit/weight comparisons are not yet imported. Keep the raw weekly archives for those future analyses.")
+    st.caption("Pressure demand and leak percentiles are histogram-bin estimates, not exact measured percentiles. High leak is the device-format bin share (bins 14–19), not a universal clinical threshold. Detailed waveforms remain in the original ZIP backups.")
+    return frame
