@@ -146,6 +146,9 @@ def period_summary(frame):
         "OAI": used["obstructive_apneas"].sum() / hours if hours else None,
         "CAI": used["central_apneas"].sum() / hours if hours else None,
         "HI": used["hypopnea_events"].sum() / hours if hours else None,
+        "Mean nightly P90 demand (cmH2O)": used["Pressure demand P90 (cmH2O)"].mean(),
+        "Median nightly P95 leak (L/min)": used["Leak P95 (L/min)"].median(),
+        "Mean nightly high leak bin share (%)": used["High leak histogram (%)"].mean(),
     }
 
 
