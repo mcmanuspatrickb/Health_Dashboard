@@ -39,6 +39,9 @@ def chart(frame, fields, title, unit):
 
 def render_sleep_respiratory():
     st.header("Sleep & Respiratory Health")
+    from cpap_prisma import render_cpap
+    render_cpap()
+    st.divider()
     st.caption("Google Health wearable data • historical review, not continuous monitoring or a medical alarm.")
     st.info("Fitbit estimates cannot diagnose apnea or confirm that oxygen stayed safe. Missing samples are unknown; consult your sleep clinician about repeated low readings. Do not change CPAP therapy based on this dashboard.")
     days = st.selectbox("History (wake dates)", [7, 14, 30, 60, 90], index=2,
