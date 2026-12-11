@@ -1935,6 +1935,9 @@ elif selected_section == "Workout Review":
 
 elif selected_section == "Strength Progress":
     st.header("Strength progress")
+    from powerlifting_club import render_powerlifting_club
+    render_powerlifting_club(df, body, loaded_from)
+    st.divider()
     performance_history = trend_window(performance_history, "start_time", trend_days)
     if performance_history.empty:
         st.info("No working-set performance history is available.")
