@@ -71,7 +71,7 @@
       "direction": "minimum",
       "unit": "reps",
       "target_display": "10+ reps",
-      "note": "Best recorded working set."
+      "note": "Best recorded unassisted working set; band- and machine-assisted sets are excluded."
     },
     {
       "id": "pushups",
