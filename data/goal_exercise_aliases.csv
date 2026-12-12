@@ -2,7 +2,7 @@
 back_squat,(?i)\b(back\s*squat|barbell\s*squat|squat\s*\(barbell\))\b,(?i)\b(front|goblet|hack|split|bulgarian)\b,Barbell back-squat variations only.
 bench_press,(?i)\b(bench\s*press|barbell\s*bench|bench\s*\(barbell\))\b,(?i)\b(dumbbell|incline|decline|machine|smith)\b,Flat barbell bench preferred.
 deadlift,(?i)\b(deadlift|conventional\s*deadlift|sumo\s*deadlift)\b,(?i)\b(romanian|rdl|stiff|single.leg)\b,Conventional or sumo deadlift; excludes RDL variants.
-pull_ups,(?i)\b(pull[ -]?ups?|chin[ -]?ups?)\b,,Bodyweight or weighted pull-up/chin-up sets.
+pull_ups,(?i)\b(pull[ -]?ups?|chin[ -]?ups?)\b,(?i)\b(assist(?:ed|ance)?|bands?|machine|negative|eccentric|jumping|kipping|butterfly)\b,Unassisted bodyweight or weighted pull-up/chin-up sets only.
 pushups,(?i)\b(push[ -]?ups?)\b,(?i)\b(clap|plyo|plyometric|weighted|incline|decline)\b,Standard push-ups; each recorded standard push-up set is assumed to represent the one-minute test.
 bar_hang,(?i)\b(dead\s*hang|bar\s*hang|hang\s*hold)\b,,Uses recorded set duration.
 row,(?i)\b(cable\s*seated\s*row|seated\s*cable\s*row|cable\s*row(?:\s*\(seated\))?|seated\s*row\s*\(cable\))\b,(?i)\b(single[ -]?arm|one[ -]?arm|unilateral)\b,Cable Seated Row / bilateral seated cable-row variations only; excludes unilateral/single-arm rows.
