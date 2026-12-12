@@ -33,8 +33,8 @@ DEFAULT_ALIAS_RULES = [
     {
         "goal_id": "pull_ups",
         "pattern": r"(?i)\b(pull[ -]?ups?|chin[ -]?ups?)\b",
-        "exclude_pattern": "",
-        "notes": "Bodyweight or weighted pull-up/chin-up sets.",
+        "exclude_pattern": r"(?i)\b(assist(?:ed|ance)?|bands?|machine|negative|eccentric|jumping|kipping|butterfly)\b",
+        "notes": "Unassisted bodyweight or weighted pull-up/chin-up sets only.",
     },
     {
         "goal_id": "pushups",
@@ -243,6 +243,17 @@ def build_lift_records(
                 alias_rules,
             )
         ].copy()
+        if goal_id == "pull_ups":
+            # Assistance can be logged in exercise notes or as a negative load.
+            # Do not change the original training data or other goal metrics.
+            notes = subset.get("exercise_notes", pd.Series("", index=subset.index))
+            notes = notes.fillna("").astype(str).str.replace(
+                r"(?i)\b(?:no|without)\s+(?:a\s+|the\s+)?(?:bands?|assistance|assist)\b|\b(?:unassisted|bodyweight only)\b", "", regex=True
+            )
+            assisted = notes.str.contains(
+                r"(?i)\b(?:bands?|assist(?:ed|ance)?|negative|eccentric|jumping|kipping|butterfly)\b", regex=True, na=False
+            )
+            subset = subset[~assisted & ~subset["weight_kg"].lt(0).fillna(False)]
         if subset.empty:
             continue
 
