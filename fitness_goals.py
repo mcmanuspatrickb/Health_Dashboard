@@ -253,7 +253,7 @@ def build_lift_records(
             subset = subset[
                 ~title.str.contains(assistance, regex=True)
                 & ~notes.str.contains(assistance, regex=True)
-                & ~subset["weight_kg"].lt(0)
+                & ~subset["weight_kg"].lt(0).fillna(False)
             ]
         if subset.empty:
             continue
