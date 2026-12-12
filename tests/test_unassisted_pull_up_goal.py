@@ -43,6 +43,14 @@ class UnassistedPullUpGoalTests(unittest.TestCase):
         for rules in self.rules():
             self.assertNotIn("pull_ups", build_lift_records(frame, rules))
 
+    def test_band_label_and_missing_load(self):
+        frame = pd.DataFrame([
+            {"exercise_title": "Pull Up", "reps": 3},
+            {"exercise_title": "Pull Up (Band)", "reps": 8},
+        ])
+        for rules in self.rules():
+            self.assertEqual(build_lift_records(frame, rules)["pull_ups"]["best_reps"], 3)
+
     def test_weighted_unassisted_is_valid(self):
         frame = pd.DataFrame([
             {"exercise_title": "Pull Up (Weighted)", "reps": 5, "weight_kg": 10},
