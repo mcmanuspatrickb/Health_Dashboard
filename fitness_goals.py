@@ -33,8 +33,8 @@ DEFAULT_ALIAS_RULES = [
     {
         "goal_id": "pull_ups",
         "pattern": r"(?i)\b(pull[ -]?ups?|chin[ -]?ups?)\b",
-        "exclude_pattern": "",
-        "notes": "Bodyweight or weighted pull-up/chin-up sets.",
+        "exclude_pattern": r"(?i)\b(assist(?:ed|ance)?|bands?|machine|counterweight(?:ed)?|supported)\b",
+        "notes": "Unassisted bodyweight or weighted pull-up/chin-up sets only.",
     },
     {
         "goal_id": "pushups",
@@ -243,6 +243,18 @@ def build_lift_records(
                 alias_rules,
             )
         ].copy()
+        if goal_id == "pull_ups":
+            # Keep assisted sets in the training history, but not the goal.
+            assistance = r"(?i)\b(?:assist(?:ed|ance)?|bands?|machine|counterweight(?:ed)?|supported)\b"
+            explicit_unassisted = r"(?i)\b(?:no|without)\s+(?:a\s+|any\s+)?(?:bands?|assistance|machine|support)\b|\b(?:unassisted|band[- ]free|not assisted)\b"
+            title = subset["exercise_title"].fillna("").astype(str)
+            notes = subset.get("exercise_notes", pd.Series("", index=subset.index)).fillna("").astype(str)
+            notes = notes.str.replace(explicit_unassisted, "", regex=True)
+            subset = subset[
+                ~title.str.contains(assistance, regex=True)
+                & ~notes.str.contains(assistance, regex=True)
+                & ~subset["weight_kg"].lt(0).fillna(False)
+            ]
         if subset.empty:
             continue
 
@@ -505,6 +517,8 @@ def build_goal_progress(
             if metric == "best_reps":
                 current = record.get("best_reps")
                 current_text = f"{int(current)} reps" if current is not None else "—"
+                if goal_id == "pull_ups" and current is None:
+                    current_text = "Not yet recorded"
             elif metric == "best_one_minute_reps":
                 current = record.get("best_one_minute_reps")
                 if current is not None:
