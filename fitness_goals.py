@@ -441,6 +441,43 @@ def _endurance_record(
     }
 
 
+# Exact comparable barbell variants; cable rows are machine-specific.
+STRENGTH_1RM_TITLES = {
+    "back_squat": {"barbell squat", "squat (barbell)", "back squat (barbell)", "barbell back squat"},
+    "bench_press": {"barbell bench press", "bench press (barbell)"},
+    "deadlift": {"barbell deadlift", "deadlift (barbell)"},
+    "row": {"cable seated row", "seated cable row", "seated row (cable)", "cable row (seated)"},
+    "overhead_press": {"standing military press (barbell)", "military press (barbell)", "barbell military press", "overhead press (barbell)", "standing overhead press (barbell)", "barbell overhead press"},
+}
+
+
+def strength_1rm_records(frame: pd.DataFrame) -> dict[str, dict[str, Any]]:
+    """All-history recorded load and comparable theoretical 1RM; no data mutation."""
+    if frame.empty or "exercise_title" not in frame.columns:
+        return {}
+    f = prepare_training_frame(frame)
+    titles = f["exercise_title"].fillna("").astype(str).str.strip().str.lower()
+    valid = (f["set_type_normalized"].eq("normal") & f["weight_kg"].gt(0)
+             & f["reps"].ge(1) & f["reps"].mod(1).eq(0)
+             & f["weight_kg"].lt(float("inf")) & f["reps"].lt(float("inf")))
+    records = {}
+    for goal_id, names in STRENGTH_1RM_TITLES.items():
+        subset = f.loc[(valid & titles.isin(names)).fillna(False)]
+        if subset.empty:
+            continue
+        singles = subset[subset["reps"].eq(1)]
+        candidates = singles if not singles.empty else subset
+        demonstrated = candidates.sort_values(["weight_kg", "reps"], ascending=[False, False]).iloc[0]
+        estimates = [estimate_e1rm(w, r) for w, r in zip(subset["weight_kg"], subset["reps"]) if r <= 10]
+        estimates = [v for v in estimates if v is not None]
+        records[goal_id] = {
+            "demonstrated_kg": float(demonstrated["weight_kg"]),
+            "demonstrated_reps": int(demonstrated["reps"]),
+            "estimated_kg": max(estimates) if estimates else None,
+        }
+    return records
+
+
 def build_goal_progress(
     goals: list[dict[str, Any]],
     body: pd.DataFrame,
@@ -453,6 +490,7 @@ def build_goal_progress(
     body_values = _body_snapshot(body, proxy_config)
     current_bw = body_values["weight_kg"]
     lifts = build_lift_records(hevy, alias_rules)
+    strength_1rm = strength_1rm_records(hevy)
     endurance_records = {
         activity: _endurance_record(endurance, activity)
         for activity in ("run", "swim", "bike")
@@ -489,6 +527,18 @@ def build_goal_progress(
                 note
                 + f" Formula uses a fixed {bone_mass:.2f} kg bone-mass baseline."
             ).strip()
+        elif metric == "demonstrated_1rm_kg":
+            record = strength_1rm.get(goal_id, {})
+            current = record.get("demonstrated_kg")
+            estimated = record.get("estimated_kg")
+            if current is not None:
+                reps = record["demonstrated_reps"]
+                basis = "single" if reps == 1 else f"× {reps}; lower bound"
+                current_text = f"{current:g} kg ({basis})"
+                if estimated is not None:
+                    current_text += f" | e1RM {estimated:.1f} kg"
+            else:
+                current_text = "Not yet recorded"
         elif metric in {"e1rm_bw_ratio", "best_3_to_5_weight_kg"}:
             record = lifts.get(goal_id, {})
             if metric == "e1rm_bw_ratio":

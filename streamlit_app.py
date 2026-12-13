@@ -76,7 +76,7 @@ def get_secret(name: str, default=None):
 
 
 @st.cache_data(ttl=14400, show_spinner=False)
-def fetch_hevy_workouts(api_key: str, page_size: int = 10, max_pages: int = 10):
+def fetch_hevy_workouts(api_key: str, page_size: int = 10, max_pages: int | None = 10):
     headers = {
         "accept": "application/json",
         "api-key": api_key
@@ -84,7 +84,10 @@ def fetch_hevy_workouts(api_key: str, page_size: int = 10, max_pages: int = 10):
 
     all_workouts = []
 
-    for page in range(1, max_pages + 1):
+    from itertools import count
+    seen_pages = set()
+    pages = count(1) if max_pages is None else range(1, max_pages + 1)
+    for page in pages:
         params = {"page": page, "pageSize": page_size}
 
         response = requests.get(
@@ -107,13 +110,18 @@ def fetch_hevy_workouts(api_key: str, page_size: int = 10, max_pages: int = 10):
         if not workouts:
             break
 
+        if max_pages is None:
+            signature = tuple(str(workout.get("id") or workout.get("workout_id") or workout) for workout in workouts)
+            if signature in seen_pages:
+                raise RuntimeError("Hevy repeated a workout page; complete history could not be verified.")
+            seen_pages.add(signature)
         all_workouts.extend(workouts)
 
         page_count = data.get("page_count") or data.get("pageCount") or data.get("totalPages")
         if page_count and page >= int(page_count):
             break
 
-        has_next = data.get("has_next") or data.get("hasNext")
+        has_next = data.get("has_next", data.get("hasNext"))
         if has_next is False:
             break
 
@@ -614,7 +622,7 @@ def load_from_csv(uploaded_file=None):
     return pd.DataFrame()
 
 
-def load_data(page_size: int = 10, max_pages: int = 30):
+def load_data(page_size: int = 10, max_pages: int | None = 30):
     """Load Hevy directly from the API.
 
     The dashboard no longer exposes CSV/upload source controls.
@@ -634,7 +642,7 @@ def load_data(page_size: int = 10, max_pages: int = 30):
             max_pages=max_pages,
         )
         raw = flatten_hevy_workouts(workouts)
-        return normalize_hevy_table(raw), "Hevy API"
+        return normalize_hevy_table(raw), "Hevy API — complete pagination" if max_pages is None else "Hevy API"
     except Exception as exc:
         st.error(f"Hevy API failed: {exc}")
         return pd.DataFrame(), "Hevy API — error"
@@ -1307,7 +1315,7 @@ with st.sidebar:
         max_value=100,
         value=30,
         step=1,
-        help="Use a larger value when you want longer exercise histories.",
+        help="Limits other views; Overview & Goals and Strength Progress always load all available workout pages.",
     )
     trend_days = st.selectbox(
         "Trend period (charts)",
@@ -1356,9 +1364,10 @@ if selected_section == "Sleep & Respiratory Health":
     st.stop()
 
 source_status = []
+full_strength_history = selected_section in {"Overview & Goals", "Strength Progress"}
 df, loaded_from = load_data(
-    page_size=int(page_size),
-    max_pages=int(max_pages),
+    page_size=10 if full_strength_history else int(page_size),
+    max_pages=None if full_strength_history else int(max_pages),
 )
 source_status.append(
     {
@@ -1688,9 +1697,9 @@ if selected_section == "Overview & Goals":
 
     st.subheader("Goal tracker")
     primary_goal_names = [
-        "Back squat — 3RM reference",
-        "Bench press — 3RM reference",
-        "Deadlift — 3RM reference",
+        "Back squat — 1RM target",
+        "Bench press — 1RM target",
+        "Deadlift — 1RM target",
         "Pull-ups",
         "Push-ups in one minute",
         "Bar hang",
