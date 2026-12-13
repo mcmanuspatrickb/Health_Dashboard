@@ -635,7 +635,26 @@ def build_goal_progress(
                 "progress_pct": progress,
                 "gap": gap,
                 "source_detail": note,
+                "recorded_reps": strength_1rm.get(goal_id, {}).get("demonstrated_reps") if metric == "demonstrated_1rm_kg" else None,
+                "estimated_1rm_kg": strength_1rm.get(goal_id, {}).get("estimated_kg") if metric == "demonstrated_1rm_kg" else None,
             }
         )
 
     return pd.DataFrame(rows)
+
+
+def strength_goal_card_text(goal) -> dict[str, str]:
+    """Compact goal-card presentation; no change to achievement calculations."""
+    current = goal.get("current")
+    reps = goal.get("recorded_reps")
+    estimate = goal.get("estimated_1rm_kg")
+    label = str(goal["goal"]).removesuffix(" — 1RM target")
+    value = f"{current:g} kg" if pd.notna(current) else "Not recorded"
+    detail = []
+    if pd.notna(current) and pd.notna(reps):
+        detail.append("Recorded single" if reps == 1 else f"Best set: {current:g} × {int(reps)}")
+    if pd.notna(estimate):
+        detail.append(f"Est. 1RM: {estimate:g} kg")
+    return {"label": label, "value": value,
+            "detail": " · ".join(detail),
+            "target": f"Goal: {float(goal['target']):g} kg × 1"}
