@@ -1,9 +1,9 @@
 {
-  "version": 3,
+  "version": 4,
   "notes": [
     "Goals updated from the user's July 2026 editable goals workbook.",
-    "Primary strength goals now use absolute 3-to-5-rep working-load references rather than body-weight-ratio targets.",
-    "Estimated 1RM remains available as a Strength Progress trend metric but is no longer a goal target.",
+    "Five strength goals use fixed 1RM load targets at a 90 kg reference bodyweight.",
+    "Goal progress uses the heaviest recorded single or heaviest completed set if no single exists; all-history e1RM is displayed separately.",
     "Farmer-carry weight is assumed to be entered per hand in Hevy."
   ],
   "goals": [
@@ -32,35 +32,35 @@
     {
       "id": "back_squat",
       "category": "Strength",
-      "goal": "Back squat — 3RM reference",
-      "metric": "best_3_to_5_weight_kg",
-      "target": 140,
+      "goal": "Back squat — 1RM target",
+      "metric": "demonstrated_1rm_kg",
+      "target": 135,
       "direction": "minimum",
       "unit": "kg",
-      "target_display": "140 kg × 3",
-      "note": "Dashboard uses the best load completed for 3–5 reps."
+      "target_display": "135 kg × 1",
+      "note": "1.50× reference BW. Reference weight 90 kg. Highest recorded single or heaviest completed set if none; theoretical best e1RM separately. No claim of tested maximum from multi-rep sets."
     },
     {
       "id": "bench_press",
       "category": "Strength",
-      "goal": "Bench press — 3RM reference",
-      "metric": "best_3_to_5_weight_kg",
-      "target": 110,
+      "goal": "Bench press — 1RM target",
+      "metric": "demonstrated_1rm_kg",
+      "target": 112.5,
       "direction": "minimum",
       "unit": "kg",
-      "target_display": "110 kg × 3",
-      "note": "Dashboard uses the best load completed for 3–5 reps."
+      "target_display": "112.5 kg × 1",
+      "note": "1.25× reference BW. Reference weight 90 kg. Highest recorded single or heaviest completed set if none; theoretical best e1RM separately. No claim of tested maximum from multi-rep sets."
     },
     {
       "id": "deadlift",
       "category": "Strength",
-      "goal": "Deadlift — 3RM reference",
-      "metric": "best_3_to_5_weight_kg",
+      "goal": "Deadlift — 1RM target",
+      "metric": "demonstrated_1rm_kg",
       "target": 180,
       "direction": "minimum",
       "unit": "kg",
-      "target_display": "180 kg × 3",
-      "note": "Dashboard uses the best load completed for 3–5 reps."
+      "target_display": "180 kg × 1",
+      "note": "2.00× reference BW. Reference weight 90 kg. Highest recorded single or heaviest completed set if none; theoretical best e1RM separately. No claim of tested maximum from multi-rep sets."
     },
     {
       "id": "pull_ups",
@@ -98,24 +98,24 @@
     {
       "id": "row",
       "category": "Strength",
-      "goal": "Cable Seated Row — 3RM reference",
-      "metric": "best_3_to_5_weight_kg",
+      "goal": "Cable Seated Row — 1RM target",
+      "metric": "demonstrated_1rm_kg",
       "target": 110,
       "direction": "minimum",
       "unit": "kg",
-      "target_display": "110 kg × 3",
-      "note": "Dashboard uses the best Cable Seated Row load completed for 3–5 reps."
+      "target_display": "110 kg × 1",
+      "note": "Machine-specific target. Reference weight 90 kg. Highest recorded single or heaviest completed set if none; theoretical best e1RM separately. No claim of tested maximum from multi-rep sets."
     },
     {
       "id": "overhead_press",
       "category": "Strength",
-      "goal": "Overhead press — 3RM reference",
-      "metric": "best_3_to_5_weight_kg",
-      "target": 85,
+      "goal": "Overhead press — 1RM target",
+      "metric": "demonstrated_1rm_kg",
+      "target": 67.5,
       "direction": "minimum",
       "unit": "kg",
-      "target_display": "85 kg × 3",
-      "note": "Dashboard uses the best load completed for 3–5 reps."
+      "target_display": "67.5 kg × 1",
+      "note": "0.75× reference BW. Reference weight 90 kg. Highest recorded single or heaviest completed set if none; theoretical best e1RM separately. No claim of tested maximum from multi-rep sets."
     },
     {
       "id": "farmer_carry",
