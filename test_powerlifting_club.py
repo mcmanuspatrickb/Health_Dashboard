@@ -2,7 +2,8 @@
 import unittest
 import pandas as pd
 
-from powerlifting_club import eligible_sets, summarize, combined, logged_single_totals, GOAL_KG
+from powerlifting_club import eligible_sets, summarize, combined, logged_single_totals, GOAL_KG, training_priorities
+from fitness_goals import strength_1rm_records, build_goal_progress, DEFAULT_ALIAS_RULES
 
 
 def row(title, kg, reps, session="a", day="2026-01-01", kind="normal"):
@@ -52,6 +53,70 @@ class PowerliftingClubTests(unittest.TestCase):
         total = logged_single_totals(pd.concat([sets, extra])).iloc[0].total_kg
         self.assertEqual(total, 460)
         self.assertGreater(total, GOAL_KG)
+
+    def test_demonstrated_and_estimated_all_history(self):
+        frame = pd.DataFrame([
+            row("Barbell Squat", 140, 3, "a", "2025-01-01"),
+            row("Barbell Squat", 75, 4, "b", "2026-06-01"),
+            row("Barbell Bench Press", 90, 2, "a", "2025-01-01"),
+            row("Barbell Bench Press", 85, 1, "b", "2026-06-01"),
+            row("Barbell Deadlift", 160, 1, "b", "2026-06-01"),
+            row("Deadlift (Band)", 300, 1, "b", "2026-06-01"),
+        ])
+        s = summarize(eligible_sets(frame), "2026-06-02").set_index("lift")
+        self.assertEqual(s.loc["Squat", "demonstrated_kg"], 140)
+        self.assertEqual(s.loc["Squat", "demonstrated_set"], "140 × 3")
+        self.assertEqual(s.loc["Bench press", "demonstrated_kg"], 85)
+        self.assertAlmostEqual(combined(s, "demonstrated_kg"), 385)
+        self.assertAlmostEqual(combined(s, "best_kg"), 410)
+        self.assertAlmostEqual(s.loc["Squat", "best_kg"], 154)
+        self.assertAlmostEqual(s.loc["Squat", "recent_best_kg"], 85)
+
+    def test_high_rep_fallback_does_not_inflate_estimate(self):
+        f = pd.DataFrame([row("Barbell Squat", 80, 12)])
+        self.assertTrue(eligible_sets(f).empty)
+        s = summarize(eligible_sets(f, include_high_reps=True), "2026-06-02").set_index("lift")
+        self.assertEqual(s.loc["Squat", "demonstrated_kg"], 80)
+        self.assertTrue(pd.isna(s.loc["Squat", "best_kg"]))
+        self.assertTrue(pd.isna(combined(s, "demonstrated_kg")))
+
+    def test_priority_uses_relative_gap_and_recent_evidence(self):
+        f = pd.DataFrame([
+            row("Barbell Squat", 150, 3, "a", "2025-01-01"),
+            row("Barbell Squat", 80, 3, "b", "2026-06-01"),
+            row("Barbell Bench Press", 80, 3, "b", "2026-06-01"),
+            row("Barbell Deadlift", 170, 1, "b", "2026-06-01"),
+        ])
+        s = summarize(eligible_sets(f), "2026-06-02")
+        p = training_priorities(s, "2026-06-02").set_index("lift")
+        self.assertEqual(p.loc["Bench press", "priority"], "Primary development")
+        self.assertEqual(p.loc["Deadlift", "priority"], "Secondary development")
+        self.assertEqual(p.loc["Squat", "priority"], "Recover / reassess")
+
+    def test_strength_goal_matching(self):
+        f = pd.DataFrame([
+            row("Squat (Barbell)", 130, 3),
+            row("Dumbbell Front Squat", 250, 1),
+            row("Bench Press (Barbell)", 90, 2),
+            row("Bench Press (Barbell)", 85, 1),
+            row("Deadlift (Band)", 300, 1),
+            row("Deadlift (Barbell)", 160, 1),
+            row("Standing Military Press (Barbell)", 60, 3),
+            row("Seated Overhead Press (Barbell)", 100, 1),
+            row("Cable Seated Row", 85, 5),
+        ])
+        records = strength_1rm_records(f)
+        self.assertEqual(records["back_squat"]["demonstrated_kg"], 130)
+        self.assertEqual(records["bench_press"]["demonstrated_kg"], 85)
+        self.assertAlmostEqual(records["bench_press"]["estimated_kg"], 96)
+        self.assertEqual(records["deadlift"]["demonstrated_kg"], 160)
+        self.assertAlmostEqual(records["overhead_press"]["estimated_kg"], 66)
+        self.assertEqual(records["row"]["demonstrated_kg"], 85)
+        goals = [{"id": "bench_press", "goal": "Bench", "metric": "demonstrated_1rm_kg",
+                  "target": 95, "direction": "minimum", "unit": "kg"}]
+        progress = build_goal_progress(goals, pd.DataFrame(), f, pd.DataFrame(), DEFAULT_ALIAS_RULES)
+        self.assertEqual(progress.iloc[0]["current"], 85)
+        self.assertIn("e1RM 96.0 kg", progress.iloc[0]["current_display"])
 
     def test_missing_lift_never_zero_total(self):
         sets = eligible_sets(pd.DataFrame([row("Barbell Squat", 100, 3)]))
