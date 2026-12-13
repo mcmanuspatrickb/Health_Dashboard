@@ -813,6 +813,7 @@ def metric_delta(current, earlier, suffix: str = "") -> str | None:
 from fitness_goals import (
     build_exercise_performance_history,
     build_goal_progress,
+    strength_goal_card_text,
     load_alias_rules,
     load_body_composition_proxy,
     load_goals,
@@ -1725,11 +1726,18 @@ if selected_section == "Overview & Goals":
                 goal_rows[row_start : row_start + 3]
             ):
                 with cards[column_index]:
-                    st.metric(
-                        goal["goal"],
-                        goal["current_display"],
-                        f"Target: {goal['target_display']}",
-                    )
+                    if goal.get("metric") == "demonstrated_1rm_kg":
+                        card = strength_goal_card_text(goal)
+                        st.metric(card["label"], card["value"])
+                        if card["detail"]:
+                            st.caption(card["detail"])
+                        st.caption(card["target"])
+                    else:
+                        st.metric(
+                            goal["goal"],
+                            goal["current_display"],
+                            f"Target: {goal['target_display']}",
+                        )
                     if pd.notna(goal.get("progress_pct")):
                         st.progress(
                             int(
