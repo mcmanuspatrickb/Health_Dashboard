@@ -3,7 +3,7 @@ import unittest
 import pandas as pd
 
 from powerlifting_club import eligible_sets, summarize, combined, logged_single_totals, GOAL_KG, training_priorities
-from fitness_goals import strength_1rm_records, build_goal_progress, DEFAULT_ALIAS_RULES
+from fitness_goals import strength_1rm_records, build_goal_progress, DEFAULT_ALIAS_RULES, strength_goal_card_text
 
 
 def row(title, kg, reps, session="a", day="2026-01-01", kind="normal"):
@@ -117,6 +117,27 @@ class PowerliftingClubTests(unittest.TestCase):
         progress = build_goal_progress(goals, pd.DataFrame(), f, pd.DataFrame(), DEFAULT_ALIAS_RULES)
         self.assertEqual(progress.iloc[0]["current"], 85)
         self.assertIn("e1RM 96.0 kg", progress.iloc[0]["current_display"])
+
+    def test_compact_strength_goal_card(self):
+        goals = [{"id": "back_squat", "goal": "Back squat — 1RM target",
+                  "metric": "demonstrated_1rm_kg", "target": 130,
+                  "direction": "minimum", "unit": "kg"}]
+        frame = pd.DataFrame([row("Barbell Squat", 140, 3)])
+        progress = build_goal_progress(goals, pd.DataFrame(), frame, pd.DataFrame(), DEFAULT_ALIAS_RULES)
+        goal = progress.iloc[0]
+        card = strength_goal_card_text(goal)
+        self.assertEqual(card["label"], "Back squat")
+        self.assertEqual(card["value"], "140 kg")
+        self.assertEqual(card["detail"], "Best set: 140 × 3 · Est. 1RM: 154 kg")
+        self.assertEqual(card["target"], "Goal: 130 kg × 1")
+        self.assertEqual(goal["status"], "Achieved")
+        single = strength_goal_card_text({"goal": "Bench press — 1RM target",
+            "current": 90, "recorded_reps": 1, "estimated_1rm_kg": 96, "target": 110})
+        self.assertEqual(single["detail"], "Recorded single · Est. 1RM: 96 kg")
+        empty = strength_goal_card_text({"goal": "Bench press — 1RM target",
+            "current": float("nan"), "recorded_reps": None, "estimated_1rm_kg": None, "target": 110})
+        self.assertEqual(empty["value"], "Not recorded")
+        self.assertEqual(empty["detail"], "")
 
     def test_missing_lift_never_zero_total(self):
         sets = eligible_sets(pd.DataFrame([row("Barbell Squat", 100, 3)]))

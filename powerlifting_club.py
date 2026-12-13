@@ -119,7 +119,6 @@ def training_priorities(summary: pd.DataFrame, now=None) -> pd.DataFrame:
 
 def render_powerlifting_club(frame: pd.DataFrame, body: pd.DataFrame, source: str) -> None:
     import streamlit as st
-    import plotly.express as px
 
     st.subheader("1,000 lb club")
     st.caption("453.59237 kg required · 455 kg practical target · Source: " + source)
@@ -176,21 +175,29 @@ def render_powerlifting_club(frame: pd.DataFrame, body: pd.DataFrame, source: st
             table["latest_x_bw"] = table["latest_kg"] / weight["weight_kg"]
             table["target_x_bw"] = table["target_kg"] / weight["weight_kg"]
             st.caption(f"Body-weight ratios use latest Withings weight: {weight['weight_kg']:.1f} kg ({weight['date']:%Y-%m-%d}); not historical body weight.")
-    primary_columns = ["lift", "demonstrated_kg", "demonstrated_set", "demonstrated_basis",
-                       "demonstrated_date", "best_kg", "best_set", "best_date",
-                       "potential_difference_kg", "target_kg", "gap_to_target_kg"]
+    primary_columns = ["lift", "demonstrated_kg", "best_kg", "target_kg"]
     st.dataframe(table[primary_columns].round(2).rename(columns={
-        "lift": "Lift", "demonstrated_kg": "Demonstrated (kg)", "demonstrated_set": "Recorded set",
-        "demonstrated_basis": "Evidence", "demonstrated_date": "Recorded date", "best_kg": "Theoretical (kg)",
-        "best_set": "Estimate source", "best_date": "Estimate date", "potential_difference_kg": "Difference (kg)",
-        "target_kg": "Target (kg)", "gap_to_target_kg": "Remaining (kg)"
+        "lift": "Lift", "demonstrated_kg": "Lifted (kg)",
+        "best_kg": "Est. 1RM (kg)", "target_kg": "Goal (kg)"
     }), hide_index=True, use_container_width=True)
+    with st.expander("Record dates and details"):
+        details = table[["lift", "demonstrated_set", "demonstrated_date",
+                         "demonstrated_basis", "best_set", "best_date",
+                         "potential_difference_kg", "gap_to_target_kg"]].rename(columns={
+            "lift": "Lift", "demonstrated_set": "Recorded set",
+            "demonstrated_date": "Recorded date", "demonstrated_basis": "Evidence",
+            "best_set": "Estimate source", "best_date": "Estimate date",
+            "potential_difference_kg": "Difference (kg)", "gap_to_target_kg": "Remaining (kg)"
+        })
+        st.dataframe(details.round(2), hide_index=True, use_container_width=True)
     with st.expander("Detailed recent estimates and bodyweight ratios"):
-        st.dataframe(table.round(2), hide_index=True, use_container_width=True)
-    history = session_bests(sets)
-    fig = px.line(history, x="start_time", y="e1rm_kg", color="lift", markers=True,
-                  labels={"start_time": "Workout", "e1rm_kg": "Estimated 1RM (kg)", "lift": "Lift"})
-    st.plotly_chart(fig, use_container_width=True)
+        recent_columns = {
+            "lift": "Lift", "latest_kg": "Latest e1RM (kg)", "latest_date": "Latest date",
+            "recent_best_kg": "90-day best (kg)", "latest_x_bw": "Latest × BW",
+            "target_x_bw": "Goal × BW"
+        }
+        st.dataframe(table[[k for k in recent_columns if k in table.columns]].rename(
+            columns=recent_columns).round(2), hide_index=True, use_container_width=True)
     singles = logged_single_totals(sets)
     if singles.empty:
         st.info("No workout contains logged normal singles for all three lifts.")
