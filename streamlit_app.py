@@ -1688,9 +1688,9 @@ if selected_section == "Overview & Goals":
 
     st.subheader("Goal tracker")
     primary_goal_names = [
-        "Back squat — 3RM reference",
-        "Bench press — 3RM reference",
-        "Deadlift — 3RM reference",
+        "Back squat — 1RM target",
+        "Bench press — 1RM target",
+        "Deadlift — 1RM target",
         "Pull-ups",
         "Push-ups in one minute",
         "Bar hang",
