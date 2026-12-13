@@ -7,7 +7,7 @@ import numpy as np
 LBS_PER_KG = 2.2046226218487757
 GOAL_KG = 1000 / LBS_PER_KG
 LIFTS = ("Squat", "Bench press", "Deadlift")
-TARGETS = dict(zip(LIFTS, (165, 105, 185)))
+TARGETS = dict(zip(LIFTS, (155, 115, 185)))
 ALIASES = {
     "barbell squat": "Squat", "squat (barbell)": "Squat",
     "barbell bench press": "Bench press", "bench press (barbell)": "Bench press",
@@ -16,7 +16,7 @@ ALIASES = {
 COLS = ["lift", "start_time", "workout_id", "weight_kg", "reps", "e1rm_kg"]
 
 
-def eligible_sets(frame: pd.DataFrame) -> pd.DataFrame:
+def eligible_sets(frame: pd.DataFrame, *, include_high_reps: bool = False) -> pd.DataFrame:
     required = {"exercise_title", "start_time", "workout_id", "weight_kg", "reps", "set_type"}
     if not required.issubset(frame.columns):
         return pd.DataFrame(columns=COLS)
@@ -29,17 +29,20 @@ def eligible_sets(frame: pd.DataFrame) -> pd.DataFrame:
         f["lift"].notna() & f["start_time"].notna()
         & f["workout_id"].notna() & f["workout_id"].astype(str).str.strip().ne("")
         & np.isfinite(f["weight_kg"]) & np.isfinite(f["reps"])
-        & f["weight_kg"].gt(0) & f["reps"].between(1, 10)
+        & f["weight_kg"].gt(0) & f["reps"].ge(1)
+        & (True if include_high_reps else f["reps"].le(10))
         & f["reps"].mod(1).eq(0)
         & f["set_type"].astype("string").str.strip().str.lower().eq("normal")
     )
     f = f.loc[valid.fillna(False)].copy()
     f["e1rm_kg"] = f["weight_kg"] * (1 + f["reps"] / 30)
     f.loc[f["reps"].eq(1), "e1rm_kg"] = f.loc[f["reps"].eq(1), "weight_kg"]
+    f.loc[f["reps"].gt(10), "e1rm_kg"] = np.nan
     return f[COLS].reset_index(drop=True)
 
 
 def session_bests(sets: pd.DataFrame) -> pd.DataFrame:
+    sets = sets[sets["e1rm_kg"].notna()]
     if sets.empty:
         return sets.copy()
     return (sets.sort_values(["e1rm_kg", "start_time"], ascending=False)
@@ -56,7 +59,16 @@ def summarize(sets: pd.DataFrame, now=None) -> pd.DataFrame:
         latest = f.iloc[-1] if not f.empty else None
         best = f.sort_values(["e1rm_kg", "start_time"], ascending=False).iloc[0] if not f.empty else None
         recent = f[f["start_time"].between(now - pd.Timedelta(days=90), now)]
+        all_lift = sets[sets["lift"].eq(lift)]
+        singles = all_lift[all_lift["reps"].eq(1)]
+        candidates = singles if not singles.empty else all_lift
+        demonstrated = candidates.sort_values(["weight_kg", "start_time"], ascending=False)
+        demonstrated = demonstrated.iloc[0] if not demonstrated.empty else None
         rows.append({
+            "demonstrated_kg": demonstrated["weight_kg"] if demonstrated is not None else np.nan,
+            "demonstrated_date": demonstrated["start_time"] if demonstrated is not None else pd.NaT,
+            "demonstrated_set": f"{demonstrated['weight_kg']:g} × {demonstrated['reps']:g}" if demonstrated is not None else "—",
+            "demonstrated_basis": ("Recorded single" if demonstrated["reps"] == 1 else "Heaviest recorded set (lower bound)") if demonstrated is not None else "No data",
             "lift": lift,
             "latest_kg": latest["e1rm_kg"] if latest is not None else np.nan,
             "latest_date": latest["start_time"] if latest is not None else pd.NaT,
@@ -83,6 +95,28 @@ def logged_single_totals(sets: pd.DataFrame) -> pd.DataFrame:
             .sort_values("total_kg", ascending=False))
 
 
+def training_priorities(summary: pd.DataFrame, now=None) -> pd.DataFrame:
+    """Historical gaps rank development; recent evidence flags reassessment."""
+    now = pd.Timestamp.now(tz="UTC") if now is None else pd.to_datetime(now, utc=True)
+    rows = summary.copy()
+    rows["gap_kg"] = (rows["target_kg"] - rows["best_kg"]).clip(lower=0)
+    rows["relative_gap"] = rows["gap_kg"] / rows["target_kg"]
+    rows["progress_pct"] = 100 * rows["best_kg"] / rows["target_kg"]
+    rows["record_age_days"] = (now - pd.to_datetime(rows["best_date"], utc=True)).dt.days
+    rows["priority"] = "Maintain / confirm"
+    missing = rows["best_kg"].isna()
+    rows.loc[missing, "priority"] = "Establish baseline"
+    gaps = rows.loc[rows["gap_kg"].gt(0)].sort_values("relative_gap", ascending=False)
+    for i, index in enumerate(gaps.index):
+        rows.loc[index, "priority"] = "Primary development" if i == 0 else "Secondary development"
+    needs_recheck = (rows["record_age_days"].gt(90) | rows["recent_best_kg"].isna() |
+                     rows["recent_best_kg"].lt(rows["best_kg"] * 0.9))
+    rows.loc[~missing & rows["gap_kg"].eq(0) & needs_recheck, "priority"] = "Recover / reassess"
+    rows["evidence"] = np.where(missing, "No estimate",
+                         np.where(needs_recheck, "Historical peak; reassess current ability", "Recent supporting performance"))
+    return rows.sort_values("relative_gap", ascending=False, na_position="last")
+
+
 def render_powerlifting_club(frame: pd.DataFrame, body: pd.DataFrame, source: str) -> None:
     import streamlit as st
     import plotly.express as px
@@ -90,31 +124,48 @@ def render_powerlifting_club(frame: pd.DataFrame, body: pd.DataFrame, source: st
     st.subheader("1,000 lb club")
     st.caption("453.59237 kg required · 455 kg practical target · Source: " + source)
     st.caption("Estimates use normal barbell working sets of 1–10 reps (Epley; singles use actual load). Historical records cover loaded Hevy history only, not necessarily every lifetime workout.")
-    sets = eligible_sets(frame)
+    sets = eligible_sets(frame, include_high_reps=True)
     if sets.empty:
         st.info("No eligible barbell sets available for the tracker.")
         return
     summary = summarize(sets)
     now = pd.Timestamp.now(tz="UTC")
     latest = summary["latest_date"].max()
-    st.caption("Latest eligible workout: " + latest.tz_convert("Europe/Berlin").strftime("%d %b %Y"))
+    if pd.notna(latest):
+        st.caption("Latest eligible estimate: " + latest.tz_convert("Europe/Berlin").strftime("%d %b %Y"))
     if summary["latest_date"].isna().any() or (now - summary["latest_date"]).gt(pd.Timedelta(days=30)).any():
         st.warning("One or more lifts are missing or over 30 days old. These estimates may not represent current strength. Check Hevy and refresh cached data.")
-    cols = st.columns(3)
-    for col, key, title in zip(cols, ("latest_kg", "recent_best_kg", "best_kg"),
-                               ("Latest per lift", "90-day best", "Loaded-history best")):
+    cols = st.columns(2)
+    for col, key, title in zip(cols, ("demonstrated_kg", "best_kg"),
+                               ("Demonstrated strength — all history", "Theoretical 1RM — all history")):
         total = combined(summary, key)
         if np.isfinite(total):
             col.metric(title, f"{total * LBS_PER_KG:,.0f} lb")
             col.progress(min(1.0, total / GOAL_KG))
-            col.caption(f"{total:.1f} kg · {max(0, GOAL_KG - total):.1f} kg remaining")
+            col.caption(f"{total:.1f} kg · {total / GOAL_KG:.1%} · {max(0, GOAL_KG - total):.1f} kg remaining")
         else:
             col.metric(title, "Incomplete")
-    st.caption("Combined estimates may come from different days. They are not verified competition totals.")
+    st.caption("Demonstrated: heaviest recorded single, or heaviest completed normal set if no single exists. A fallback is a lower bound, not a tested maximum. Theoretical: best Epley estimate (1–10 reps), across all loaded history. Both totals may combine different dates.")
     table = summary.copy()
-    for col in ("latest_date", "best_date"):
+    table["potential_difference_kg"] = table["best_kg"] - table["demonstrated_kg"]
+    for col in ("latest_date", "best_date", "demonstrated_date"):
         table[col] = pd.to_datetime(table[col], utc=True).dt.tz_convert("Europe/Berlin").dt.strftime("%Y-%m-%d")
-    table["gap_to_target_kg"] = (table["target_kg"] - table["latest_kg"]).clip(lower=0)
+    table["gap_to_target_kg"] = (table["target_kg"] - table["best_kg"]).clip(lower=0)
+    st.subheader("What to work on next")
+    for _, row in training_priorities(summary, now).iterrows():
+        st.markdown(f"**{row['lift']} — {row['priority']}**")
+        if pd.notna(row["best_kg"]):
+            st.progress(min(1.0, max(0.0, row["best_kg"] / row["target_kg"])))
+            st.caption(f"{row['best_kg']:.1f} / {row['target_kg']:g} kg estimated · {row['gap_kg']:.1f} kg remaining · {row['evidence']}")
+        else:
+            st.caption("No eligible estimate; establish a comfortable baseline.")
+    st.caption("Priorities are informational, ranked by relative estimated target gap. Historical achievements do not expire. Reassess stale or unsupported estimates; do not infer readiness for heavy attempts from this ranking.")
+    with st.expander("Recent training context"):
+        cols = st.columns(2)
+        for col, key, title in zip(cols, ("latest_kg", "recent_best_kg"), ("Latest per lift", "90-day best")):
+            total = combined(summary, key)
+            col.metric(title, f"{total * LBS_PER_KG:,.0f} lb" if np.isfinite(total) else "Incomplete")
+        st.caption("Recent estimates reflect training sets, not necessarily maximum strength.")
     if {"date", "weight_kg"}.issubset(body.columns):
         weights = body[["date", "weight_kg"]].copy()
         weights["weight_kg"] = pd.to_numeric(weights["weight_kg"], errors="coerce")
@@ -125,7 +176,17 @@ def render_powerlifting_club(frame: pd.DataFrame, body: pd.DataFrame, source: st
             table["latest_x_bw"] = table["latest_kg"] / weight["weight_kg"]
             table["target_x_bw"] = table["target_kg"] / weight["weight_kg"]
             st.caption(f"Body-weight ratios use latest Withings weight: {weight['weight_kg']:.1f} kg ({weight['date']:%Y-%m-%d}); not historical body weight.")
-    st.dataframe(table.round(2), hide_index=True, use_container_width=True)
+    primary_columns = ["lift", "demonstrated_kg", "demonstrated_set", "demonstrated_basis",
+                       "demonstrated_date", "best_kg", "best_set", "best_date",
+                       "potential_difference_kg", "target_kg", "gap_to_target_kg"]
+    st.dataframe(table[primary_columns].round(2).rename(columns={
+        "lift": "Lift", "demonstrated_kg": "Demonstrated (kg)", "demonstrated_set": "Recorded set",
+        "demonstrated_basis": "Evidence", "demonstrated_date": "Recorded date", "best_kg": "Theoretical (kg)",
+        "best_set": "Estimate source", "best_date": "Estimate date", "potential_difference_kg": "Difference (kg)",
+        "target_kg": "Target (kg)", "gap_to_target_kg": "Remaining (kg)"
+    }), hide_index=True, use_container_width=True)
+    with st.expander("Detailed recent estimates and bodyweight ratios"):
+        st.dataframe(table.round(2), hide_index=True, use_container_width=True)
     history = session_bests(sets)
     fig = px.line(history, x="start_time", y="e1rm_kg", color="lift", markers=True,
                   labels={"start_time": "Workout", "e1rm_kg": "Estimated 1RM (kg)", "lift": "Lift"})
